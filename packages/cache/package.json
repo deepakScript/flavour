@@ -1,0 +1,10 @@
+{
+  "name": "@repo/cache",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {},
+  "dependencies": {
+    "redis": "^6.1.0"
+  }
+}
