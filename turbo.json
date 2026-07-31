@@ -1,5 +1,5 @@
 {
-  "$schema": "https://turbo.build/schema.json",
+  "$schema": "https://turbo.build",
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -9,9 +9,13 @@
       "cache": false,
       "persistent": true
     },
-    "lint": {},
-    "typecheck": {
-      "dependsOn": ["^typecheck"]
+    "lint": {
+      "cache": true,
+      "inputs": ["src/**/*.ts", "src/**/*.tsx", "eslint.config.js"]
+    },
+    "format": {
+      "cache": true,
+      "inputs": ["src/**/*.ts", "src/**/*.tsx", "prettier.config.js"]
     }
   }
 }
