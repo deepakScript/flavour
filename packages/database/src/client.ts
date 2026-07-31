@@ -2,6 +2,11 @@ import { neon, neonConfig } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import { z } from "zod";
 import * as schema from "./schema/index.js";
+import { config } from "dotenv";
+
+config({
+  path: '../../apps/api/.env'
+});
 
 // 1. Production Optimization: Cache queries over persistent HTTP connections
 neonConfig.fetchConnectionCache = true;

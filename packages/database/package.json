@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/client.ts",
+    "./mongo": "./src/mongo-connect.ts",
     "./schema": "./src/schema/index.ts",
     "./schema/*.js": "./src/schema/*.ts",
     "./schema/*": "./src/schema/*.ts"
@@ -19,6 +20,7 @@
     "@neondatabase/serverless": "^1.1.0",
     "dotenv": "^17.4.2",
     "drizzle-orm": "^0.45.2",
+    "mongoose": "^8.16.4",
     "zod": "^3.25.76"
   },
   "devDependencies": {

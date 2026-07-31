@@ -4,7 +4,14 @@ import { logger } from "@repo/logger/api";
 import { ApiError } from "../../../common/ApiError.js";
 import { authRepository, AuthRepository } from "../repositories/auth.repository.js";
 import type { RegisterUserDto, RegisterGoogleUserDto } from "../dtos/register.dto.js";
+import type { LoginUserDto } from "../dtos/login.dto.js";
 import type { User } from "@repo/database/schema/user.js";
+import {
+  generateAuthTokens,
+  verifyRefreshToken,
+  type AuthTokens,
+  type TokenPayload,
+} from "../utils/token.utils.js";
 
 export type SanitizedUser = Omit<User, "passwordHash">;
 
@@ -141,6 +148,86 @@ export class AuthService {
     });
 
     return this.sanitizeUser(user);
+  }
+
+  // ─── Login ───────────────────────────────────────────────────────────────────
+
+  /**
+   * Authenticate a user with email and password.
+   * Returns sanitized user data along with access & refresh tokens.
+   */
+  async loginUser(dto: LoginUserDto): Promise<{ user: SanitizedUser; tokens: AuthTokens }> {
+    logger.info("Login attempt", { email: dto.email });
+
+    const user = await this.repository.findByEmail(dto.email);
+
+    if (!user) {
+      logger.warn("Login failed: user not found", { email: dto.email });
+      throw ApiError.invalidCredentials();
+    }
+
+    if (!user.passwordHash) {
+      // Account was created via Google OAuth — no password set
+      logger.warn("Login failed: account has no password (OAuth only)", { email: dto.email });
+      throw ApiError.unauthorized("This account uses Google sign-in. Please log in with Google.");
+    }
+
+    const isPasswordValid = await bcrypt.compare(dto.password, user.passwordHash);
+
+    if (!isPasswordValid) {
+      logger.warn("Login failed: invalid password", { email: dto.email });
+      throw ApiError.invalidCredentials();
+    }
+
+    const tokenPayload: TokenPayload = {
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+    };
+
+    const tokens = generateAuthTokens(tokenPayload);
+
+    logger.info("User logged in successfully", { userId: user.id, email: user.email });
+
+    return { user: this.sanitizeUser(user), tokens };
+  }
+
+  // ─── Refresh Token ───────────────────────────────────────────────────────────
+
+  /**
+   * Verify the incoming refresh token and issue a fresh token pair.
+   * Called when the client's access token has expired.
+   */
+  async refreshAccessToken(incomingRefreshToken: string): Promise<{ user: SanitizedUser; tokens: AuthTokens }> {
+    logger.info("Token refresh request received");
+
+    let payload: TokenPayload;
+
+    try {
+      payload = verifyRefreshToken(incomingRefreshToken);
+    } catch {
+      logger.warn("Token refresh failed: invalid or expired refresh token");
+      throw ApiError.invalidToken();
+    }
+
+    const user = await this.repository.findById(payload.userId);
+
+    if (!user) {
+      logger.warn("Token refresh failed: user no longer exists", { userId: payload.userId });
+      throw ApiError.userNotFound();
+    }
+
+    const tokenPayload: TokenPayload = {
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+    };
+
+    const tokens = generateAuthTokens(tokenPayload);
+
+    logger.info("Tokens refreshed successfully", { userId: user.id });
+
+    return { user: this.sanitizeUser(user), tokens };
   }
 }
 
